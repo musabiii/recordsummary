@@ -21,7 +21,7 @@ public sealed class TrayApp : ApplicationContext, ISettingsHost, ICallsHost
 
     readonly EventWaitHandle _showWindow = new(false, EventResetMode.AutoReset, ShowWindowEvent);
 
-    Config _cfg = Config.Load();
+    volatile Config _cfg = Config.Load();
     readonly NotifyIcon _tray;
     readonly ToolStripMenuItem _statusItem, _recordItem, _pauseItem, _shotItem, _videoItem, _videoSourceItem, _widgetItem, _autoRecordItem, _autostartItem;
     readonly CallDetector _detector;
@@ -552,7 +552,7 @@ public sealed class TrayApp : ApplicationContext, ISettingsHost, ICallsHost
         });
         try
         {
-            var result = await Task.Run(() => CallProcessor.ProcessAsync(folder, _cfg, status, summaryOnly));
+            var result = await Task.Run(() => CallProcessor.ProcessAsync(folder, () => _cfg, status, summaryOnly));
             var isSummary = Path.GetFileName(result) == "summary.md";
             Balloon(isSummary ? "Саммари готово" : "Транскрипт готов", $"Звонок в {app}. Нажмите, чтобы открыть.", () => OpenCalls(folder));
         }

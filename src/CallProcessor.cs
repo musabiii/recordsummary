@@ -15,14 +15,19 @@ public static class CallProcessor
 
     /// <summary>Путь к summary.md, или к transcript.md, если саммари выключено или не получилось.</summary>
     /// <param name="summaryOnly">Транскрипт устраивает — только заново сделать саммари по нему (например, после смены промта или модели).</param>
-    public static async Task<string> ProcessAsync(string folder, Config cfg, IProgress<string> status, bool summaryOnly = false, CancellationToken ct = default)
+    public static Task<string> ProcessAsync(string folder, Config cfg, IProgress<string> status, bool summaryOnly = false, CancellationToken ct = default) =>
+        ProcessAsync(folder, () => cfg, status, summaryOnly, ct);
+
+    internal static async Task<string> ProcessAsync(string folder, Func<Config> currentConfig, IProgress<string> status, bool summaryOnly = false, CancellationToken ct = default)
     {
         await Queue.WaitAsync(ct);
         var errorPath = Path.Combine(folder, ErrorFile);
         try
         {
             File.Delete(errorPath);
-            return summaryOnly ? await ResummarizeAsync(folder, cfg, status, ct) : await RunAsync(folder, cfg, status, ct);
+            return summaryOnly
+                ? await ResummarizeAsync(folder, currentConfig(), status, ct)
+                : await RunAsync(folder, currentConfig, status, ct);
         }
         catch (Exception e)
         {
@@ -32,8 +37,9 @@ public static class CallProcessor
         finally { Queue.Release(); }
     }
 
-    static async Task<string> RunAsync(string folder, Config cfg, IProgress<string> status, CancellationToken ct)
+    static async Task<string> RunAsync(string folder, Func<Config> currentConfig, IProgress<string> status, CancellationToken ct)
     {
+        var cfg = currentConfig();
         var sw = Stopwatch.StartNew();
         var title = Path.GetFileName(folder.TrimEnd('\\', '/'));
         var transcriptPath = Path.Combine(folder, "transcript.md");
@@ -58,7 +64,8 @@ public static class CallProcessor
         if (cfg.CompressAudio) CompressQuietly(folder, status);
 
         if (dialog.Count == 0) return transcriptPath;
-        return await SummarizeAsync(folder, title, dialog, cfg, status, ct) ?? transcriptPath;
+        // Пока шло распознавание, пользователь мог применить новый промт или сменить модель.
+        return await SummarizeAsync(folder, title, dialog, currentConfig(), status, ct) ?? transcriptPath;
     }
 
     static async Task<string> ResummarizeAsync(string folder, Config cfg, IProgress<string> status, CancellationToken ct)

@@ -49,6 +49,10 @@ public static class Summarizer
     /// <param name="prompt">Инструкция для итога; пусто — <see cref="DefaultPrompt"/>.</param>
     public static async Task<string> SummarizeAsync(ILlm llm, string transcript, string? prompt, IProgress<string> status, CancellationToken ct = default)
     {
+        var summaryPrompt = string.IsNullOrWhiteSpace(prompt) ? DefaultPrompt : prompt;
+        var notesPrompt = summaryPrompt == DefaultPrompt ? NotesSystem : NotesSystem +
+            "\nПри отборе фактов учти инструкцию к будущему итогу. Сохраняй сведения, которые нужны для её выполнения. " +
+            "Формат и язык из инструкции относятся к итогу, здесь нужны только заметки.\n\n" + summaryPrompt;
         var text = transcript;
         // Сжимаем, пока не влезет: заметки по кускам, затем, если нужно, заметки по заметкам.
         for (int round = 1; text.Length > llm.MaxInputChars; round++)
@@ -58,7 +62,7 @@ public static class Summarizer
             for (int i = 0; i < chunks.Count; i++)
             {
                 status.Report($"Саммари: фрагмент {i + 1}/{chunks.Count}");
-                notes.AppendLine($"### Фрагмент {i + 1}").AppendLine(Clean(await llm.CompleteAsync(NotesSystem, chunks[i], 800, ct))).AppendLine();
+                notes.AppendLine($"### Фрагмент {i + 1}").AppendLine(Clean(await llm.CompleteAsync(notesPrompt, chunks[i], 800, ct))).AppendLine();
             }
             Log.Write($"Саммари, проход {round}: {text.Length} символов → {chunks.Count} фрагментов → {notes.Length} символов заметок");
             if (notes.Length >= text.Length) throw new InvalidOperationException("Заметки не короче исходного текста — модель не сжимает");
@@ -66,7 +70,7 @@ public static class Summarizer
         }
         status.Report("Саммари: итог");
         var input = text == transcript ? "Транскрипт:\n\n" + text : "Заметки по фрагментам звонка (по порядку):\n\n" + text;
-        return Clean(await llm.CompleteAsync(string.IsNullOrWhiteSpace(prompt) ? DefaultPrompt : prompt, input, 2200, ct));
+        return Clean(await llm.CompleteAsync(summaryPrompt, input, 2200, ct));
     }
 
     /// <summary>Режет по строкам (репликам), чтобы не рвать фразы посередине.</summary>
