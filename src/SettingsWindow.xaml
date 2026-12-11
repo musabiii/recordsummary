@@ -304,7 +304,7 @@
                         <StackPanel>
                             <TextBlock Style="{StaticResource Label}" Text="Чем делать саммари"/>
                             <RadioButton x:Name="ProviderLocal" GroupName="Provider" Margin="0,10,0,0" Content="Локальная модель — всё остаётся на компьютере" Checked="Provider_Changed"/>
-                            <RadioButton x:Name="ProviderApi" GroupName="Provider" Margin="0,6,0,0" Content="Через API — OpenRouter, Ollama, LM Studio" Checked="Provider_Changed"/>
+                            <RadioButton x:Name="ProviderApi" GroupName="Provider" Margin="0,6,0,0" Content="Через API — OpenRouter, RouterAI, Ollama, LM Studio" Checked="Provider_Changed"/>
                             <RadioButton x:Name="ProviderOff" GroupName="Provider" Margin="0,6,0,0" Content="Не делать — только транскрипт" Checked="Provider_Changed"/>
                         </StackPanel>
                     </Border>

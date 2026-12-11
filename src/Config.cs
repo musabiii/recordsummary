@@ -111,7 +111,7 @@ public sealed class Config
 
     // --- Саммари ---
 
-    /// <summary>"local" — gguf-модель внутри приложения, "api" — OpenAI-совместимый API (OpenRouter, Ollama, LM Studio), "off" — только транскрипт.</summary>
+    /// <summary>"local" — gguf-модель внутри приложения, "api" — OpenAI-совместимый API, "off" — только транскрипт.</summary>
     public string SummaryProvider { get; set; } = "local";
 
     /// <summary>Инструкция модели для итогового саммари; пусто — встроенная (Summarizer.DefaultPrompt).</summary>
@@ -128,10 +128,10 @@ public sealed class Config
     /// <summary>Сколько слоёв держать на видеокарте (99 = все). Уменьшите, если не хватает видеопамяти.</summary>
     public int LocalGpuLayers { get; set; } = 99;
 
-    /// <summary>OpenRouter: https://openrouter.ai/api/v1; Ollama: http://localhost:11434/v1; LM Studio: http://localhost:1234/v1.</summary>
+    /// <summary>Базовый адрес OpenAI-совместимого API.</summary>
     public string ApiBaseUrl { get; set; } = "https://openrouter.ai/api/v1";
 
-    /// <summary>Ключ API; пусто — берётся из переменной окружения OPENROUTER_API_KEY.</summary>
+    /// <summary>Ключ API; пусто — для OpenRouter и RouterAI берётся из переменной окружения сервиса.</summary>
     public string ApiKey { get; set; } = "";
 
     public string ApiModel { get; set; } = "anthropic/claude-sonnet-5.5";

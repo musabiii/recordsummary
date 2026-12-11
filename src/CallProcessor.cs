@@ -88,8 +88,11 @@ public static class CallProcessor
         // Тему модель пишет первой строкой "# …"; если забыла — заголовок по папке.
         if (!summary.StartsWith("# ")) summary = $"# {title}\n\n{summary}";
         var summaryPath = Path.Combine(folder, "summary.md");
+        var expense = llm is ApiLlm api && api.Expenses.Count > 0
+            ? $"*{ApiExpenses.SummaryPrefix}{ApiExpenses.Describe(api.Expenses)}*\n"
+            : "";
         await File.WriteAllTextAsync(summaryPath,
-            $"{summary}\n\n---\n*Саммари: {llm.Name}. Полный текст — [transcript.md](transcript.md).*\n", ct);
+            $"{summary}\n\n---\n*Саммари: {llm.Name}. Полный текст — [transcript.md](transcript.md).*\n{expense}", ct);
         Log.Write($"Саммари готово за {sw.Elapsed.TotalSeconds:F0} с ({llm.Name})");
         return summaryPath;
     }

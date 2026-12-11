@@ -73,6 +73,7 @@ public partial class SettingsWindow : System.Windows.Window
     static readonly Option[] ApiPresets =
     [
         new("https://openrouter.ai/api/v1", "OpenRouter"),
+        new(ApiLlm.RouterAiUrl, "RouterAI"),
         new("http://localhost:11434/v1", "Ollama"),
         new("http://localhost:1234/v1", "LM Studio"),
         new(Custom, "Другой адрес"),
@@ -87,6 +88,7 @@ public partial class SettingsWindow : System.Windows.Window
     readonly ISettingsHost _host;
     readonly ObservableCollection<AppRow> _apps = new();
     bool _presetFromUrl;
+    string? _apiOrigin;
 
     public SettingsWindow(ISettingsHost host)
     {
@@ -146,7 +148,6 @@ public partial class SettingsWindow : System.Windows.Window
 
         ApiUrlBox.Text = c.ApiBaseUrl;   // выбирает пресет по адресу
         ApiKeyBox.Password = c.ApiKey;
-        ApiModelCombo.ItemsSource = OpenRouterModels;
         ApiModelCombo.Text = c.ApiModel;
         SummaryPromptBox.Text = string.IsNullOrWhiteSpace(c.SummaryPrompt) ? Summarizer.DefaultPrompt : c.SummaryPrompt;
         UpdateProvider();
@@ -362,19 +363,35 @@ public partial class SettingsWindow : System.Windows.Window
 
     void ApiUrl_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
-        if (ApiPresetCombo == null) return;
+        if (ApiPresetCombo == null || ApiModelCombo == null || ApiKeyHint == null || ApiKeyBox == null) return;
         var url = ApiUrlBox.Text.Trim().TrimEnd('/');
         // Пресет следует за адресом, но не перезаписывает его обратно.
         _presetFromUrl = true;
         if (ApiPresetCombo.ItemsSource == null) ApiPresetCombo.ItemsSource = ApiPresets;
-        ApiPresetCombo.SelectedItem = ApiPresets.FirstOrDefault(p => p.Value == url) ?? ApiPresets[^1];
+        ApiPresetCombo.SelectedItem = ApiPresets.FirstOrDefault(p => p.Value.Equals(url, StringComparison.OrdinalIgnoreCase)) ?? ApiPresets[^1];
         _presetFromUrl = false;
 
-        bool openRouter = url.Contains("openrouter", StringComparison.OrdinalIgnoreCase);
-        bool envKey = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OPENROUTER_API_KEY"));
-        ApiKeyHint.Text = openRouter
-            ? "Хранится в config.json открытым текстом. Пусто — берётся из переменной OPENROUTER_API_KEY" + (envKey ? " (задана)." : " (сейчас не задана).")
-            : "Локальным Ollama и LM Studio ключ обычно не нужен.";
+        Uri.TryCreate(url, UriKind.Absolute, out var address);
+        var origin = address?.GetLeftPart(UriPartial.Authority);
+        var keyVariable = ApiLlm.KeyEnvironmentVariable(address);
+        if (origin != _apiOrigin)
+        {
+            ApiKeyBox.Clear();
+            _apiOrigin = origin;
+            SetModelOptions(keyVariable == "OPENROUTER_API_KEY" ? OpenRouterModels : []);
+        }
+
+        ApiKeyHint.Text = keyVariable == null
+            ? "Для локальных Ollama и LM Studio ключ обычно не нужен. Введённый ключ хранится в config.json."
+            : $"Введённый ключ хранится в config.json. Если поле пустое, используется {keyVariable}" +
+              (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(keyVariable)) ? " (сейчас не задана)." : " (задана).");
+    }
+
+    void SetModelOptions(IEnumerable<string> models)
+    {
+        var current = ApiModelCombo.Text;
+        ApiModelCombo.ItemsSource = models;
+        ApiModelCombo.Text = current;
     }
 
     async void LoadModels_Click(object sender, RoutedEventArgs e)
@@ -382,11 +399,11 @@ public partial class SettingsWindow : System.Windows.Window
         LoadModelsButton.IsEnabled = false;
         try
         {
-            using var api = new ApiLlm(Collect());
+            var cfg = Collect();
+            using var api = new ApiLlm(cfg);
             var models = await api.ModelsAsync();
-            var current = ApiModelCombo.Text;
-            ApiModelCombo.ItemsSource = models;
-            ApiModelCombo.Text = current;
+            if (!string.Equals(cfg.ApiBaseUrl, ApiUrlBox.Text.Trim(), StringComparison.Ordinal)) return;
+            SetModelOptions(models);
             ApiTestResult.Text = $"Моделей на сервере: {models.Count}. Можно начать вводить название — список подскажет.";
         }
         catch (Exception ex) { ApiTestResult.Text = "Список не загрузился: " + ex.Message; }

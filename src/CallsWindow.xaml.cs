@@ -42,6 +42,7 @@ public interface ICallsHost
     /// <summary>Только саммари по готовому транскрипту, без распознавания.</summary>
     void Resummarize(string folder);
     void OpenSettings();
+    void OpenExpenses();
     Version? AvailableVersion { get; }
     bool InstallingUpdate { get; }
     event Action? UpdateChanged;
@@ -356,6 +357,15 @@ public partial class CallsWindow : Window
                     break;
             }
             first = false;
+        }
+        if (_summary.Expense is { } expense)
+        {
+            var text = new TextBlock
+            {
+                Text = expense, TextWrapping = TextWrapping.Wrap, Foreground = Res("TextFillColorSecondaryBrush"),
+                Margin = new Thickness(0, 18, 0, 0),
+            };
+            SummaryPanel.Children.Add(text);
         }
     }
 
@@ -935,6 +945,7 @@ public partial class CallsWindow : Window
     }
 
     void Settings_Click(object sender, RoutedEventArgs e) => _host.OpenSettings();
+    void Expenses_Click(object sender, RoutedEventArgs e) => _host.OpenExpenses();
 
     Brush Res(string key) => TryFindResource(key) as Brush ?? System.Windows.SystemColors.ControlTextBrush;
 

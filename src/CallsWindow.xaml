@@ -141,6 +141,7 @@
                                 <MenuItem x:Name="DeleteItem" Header="Удалить звонок…" Click="Delete_Click"/>
                                 <Separator/>
                                 <MenuItem x:Name="CheckUpdateItem" Header="Проверить обновления" Click="CheckUpdate_Click"/>
+                                <MenuItem Header="Расходы API…" Click="Expenses_Click"/>
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>

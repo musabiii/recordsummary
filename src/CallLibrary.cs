@@ -21,12 +21,17 @@ public sealed class SummaryDoc
     readonly string[] _lines;
 
     public string? Title { get; }
+    public string? Expense { get; }
     public List<SummaryLine> Lines { get; } = [];
 
     SummaryDoc(string path)
     {
         _path = path;
         _lines = File.ReadAllLines(path);
+        int footer = Array.LastIndexOf(_lines, "---");
+        if (footer >= 0 && footer + 2 < _lines.Length && _lines[footer + 1].StartsWith("*Саммари: ") &&
+            _lines[footer + 2].StartsWith("*" + ApiExpenses.SummaryPrefix))
+            Expense = _lines[footer + 2].Trim('*');
         for (int i = 0; i < _lines.Length; i++)
         {
             var line = _lines[i].TrimEnd();

@@ -36,6 +36,7 @@ public sealed class TrayApp : ApplicationContext, ISettingsHost, ICallsHost
     string? _lastProgress;
     SettingsWindow? _settings;
     CallsWindow? _callsWindow;
+    ExpensesWindow? _expensesWindow;
     RecordingWidget? _widget;
     VideoRecorder? _video;
     VideoTarget? _videoTarget;
@@ -83,6 +84,7 @@ public sealed class TrayApp : ApplicationContext, ISettingsHost, ICallsHost
         menu.Items.Add("Открыть папку записей", null, (_, _) => { Directory.CreateDirectory(_cfg.OutputPath); Shell(_cfg.OutputPath); });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Настройки…", null, (_, _) => OpenSettings());
+        menu.Items.Add("Расходы API…", null, (_, _) => OpenExpenses());
         menu.Items.Add(_autoRecordItem);
         menu.Items.Add(_autostartItem);
         menu.Items.Add("Открыть лог", null, (_, _) => Shell(Log.FilePath));
@@ -200,6 +202,24 @@ public sealed class TrayApp : ApplicationContext, ISettingsHost, ICallsHost
     public event Action? CallsChanged;
 
     void ICallsHost.OpenSettings() => OpenSettings();
+    void ICallsHost.OpenExpenses() => OpenExpenses();
+
+    void OpenExpenses()
+    {
+        if (_expensesWindow != null)
+        {
+            if (_expensesWindow.WindowState == System.Windows.WindowState.Minimized)
+                _expensesWindow.WindowState = System.Windows.WindowState.Normal;
+            _expensesWindow.Activate();
+            return;
+        }
+        EnsureWpf();
+        _expensesWindow = new ExpensesWindow();
+        System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(_expensesWindow);
+        _expensesWindow.Closed += (_, _) => _expensesWindow = null;
+        _expensesWindow.Show();
+        _expensesWindow.Activate();
+    }
 
     void OpenCalls(string? folder)
     {
@@ -712,6 +732,7 @@ public sealed class TrayApp : ApplicationContext, ISettingsHost, ICallsHost
             _updateLifetime.Dispose();
             _settings?.Close();
             _callsWindow?.Close();
+            _expensesWindow?.Close();
             _widget?.Close();
             _sourcePicker?.Close();
             _visualPicker?.Close();
