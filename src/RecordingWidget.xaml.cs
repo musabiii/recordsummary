@@ -98,6 +98,7 @@ public partial class RecordingWidget : Window
         Meters.Visibility = VideoButton.Visibility = VideoSourceButton.Visibility = ShotButton.Visibility = PauseButton.Visibility = StopButton.Visibility = Visibility.Collapsed;
         RecordButton.Visibility = Visibility.Visible;
         CloseButton.ToolTip = "Не записывать этот звонок";
+        System.Windows.Automation.AutomationProperties.SetName(CloseButton, "Не записывать этот звонок");
     }
 
     public void ShowRecording(string app, CallRecorder recorder)
@@ -109,6 +110,7 @@ public partial class RecordingWidget : Window
         VideoButton.Visibility = VideoSourceButton.Visibility = _videoAvailable ? Visibility.Visible : Visibility.Collapsed;
         RecordButton.Visibility = Visibility.Collapsed;
         CloseButton.ToolTip = "Скрыть окошко — запись продолжится";
+        System.Windows.Automation.AutomationProperties.SetName(CloseButton, "Скрыть плашку, продолжить запись");
         UpdatePaused();
         Tick();
         _timer.Start();
@@ -120,7 +122,7 @@ public partial class RecordingWidget : Window
         if (_recorder == null) return;
         bool paused = _recorder.IsPaused;
         Dot.Fill = paused ? Gray : Red;
-        if (paused) { _pulse.Stop(); Dot.Opacity = 1; }
+        if (paused || !SystemParameters.ClientAreaAnimation) { _pulse.Stop(); Dot.Opacity = 1; }
         else _pulse.Begin();
         AppText.Text = (paused ? "Пауза · " : "Запись · ") + (_video ? "видео · " : "") + _app;
         PauseIcon.Text = paused ? "" : "";

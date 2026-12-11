@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="RecordSummary — расходы API" Width="880" Height="550" MinWidth="600" MinHeight="350"
-        ThemeMode="System">
+        ThemeMode="System" Language="ru-RU" SizeChanged="Window_SizeChanged">
     <Window.Resources>
         <Style x:Key="ExpenseCell" TargetType="TextBlock">
             <Setter Property="Margin" Value="6,3"/>
@@ -22,13 +22,14 @@
         </Grid.RowDefinitions>
 
         <StackPanel Margin="0,0,0,16">
-            <TextBlock Text="Расходы API" FontSize="26" FontWeight="SemiBold"/>
-            <TextBlock x:Name="TotalText" FontSize="15" Margin="0,6,0,0" TextWrapping="Wrap"
+            <TextBlock Text="Всего за период" FontWeight="SemiBold"/>
+            <TextBlock x:Name="TotalText" FontSize="36" FontWeight="SemiBold" Margin="0,2,0,4"
                        AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock x:Name="RequestsText" TextWrapping="Wrap"/>
         </StackPanel>
 
         <DockPanel Grid.Row="1" Margin="0,0,0,12" LastChildFill="False">
-            <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="Обновить" Click="Refresh_Click"/>
+            <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="Обновить данные" Click="Refresh_Click"/>
             <ComboBox x:Name="PeriodBox" Width="155" Margin="0,0,8,0" SelectedIndex="0"
                       AutomationProperties.Name="Период" SelectionChanged="Selection_Changed">
                 <ComboBoxItem Content="За всё время"/>
@@ -44,19 +45,27 @@
 
         <Grid Grid.Row="2">
             <DataGrid x:Name="ExpenseGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                      CanUserResizeRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal">
+                      CanUserResizeRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                      AutomationProperties.Name="Разбивка расходов API">
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                        <Setter Property="ToolTip" Value="{Binding TokenDetails}"/>
+                        <Setter Property="AutomationProperties.HelpText" Value="{Binding TokenDetails}"/>
+                    </Style>
+                </DataGrid.RowStyle>
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Провайдер" Binding="{Binding Provider}" Width="110" ElementStyle="{StaticResource ExpenseCell}"/>
-                    <DataGridTextColumn x:Name="ModelColumn" Header="Модель" Binding="{Binding Model}" Width="*" MinWidth="190"
+                    <DataGridTextColumn x:Name="ModelColumn" Header="Модель" Binding="{Binding Model}" Width="*" MinWidth="160"
                                         ElementStyle="{StaticResource ExpenseCell}"/>
-                    <DataGridTextColumn Header="Запросы" Binding="{Binding Requests}" Width="70" ElementStyle="{StaticResource NumberCell}"/>
-                    <DataGridTextColumn Header="Вход, токены" Binding="{Binding PromptTokens, StringFormat=N0, TargetNullValue=—}"
+                    <DataGridTextColumn Header="Запросы" Binding="{Binding Requests}" Width="66" ElementStyle="{StaticResource NumberCell}"/>
+                    <DataGridTextColumn x:Name="PromptColumn" Header="Вход, токены" Binding="{Binding PromptTokens, StringFormat=N0, TargetNullValue=—}"
                                         Width="100" ElementStyle="{StaticResource NumberCell}"/>
-                    <DataGridTextColumn Header="Выход, токены" Binding="{Binding CompletionTokens, StringFormat=N0, TargetNullValue=—}"
+                    <DataGridTextColumn x:Name="CompletionColumn" Header="Выход, токены" Binding="{Binding CompletionTokens, StringFormat=N0, TargetNullValue=—}"
                                         Width="110" ElementStyle="{StaticResource NumberCell}"/>
-                    <DataGridTextColumn Header="Расходы" Binding="{Binding Total}" SortMemberPath="Rubles" Width="96"
+                    <DataGridTextColumn Header="Расходы" Binding="{Binding Total}" SortMemberPath="Rubles" Width="92"
                                         ElementStyle="{StaticResource NumberCell}"/>
-                    <DataGridTextColumn Header="Без суммы" Binding="{Binding Unpriced}" Width="85" ElementStyle="{StaticResource NumberCell}"/>
+                    <DataGridTextColumn x:Name="UnpricedColumn" Header="Без цены" Binding="{Binding Unpriced}" Width="82"
+                                        ElementStyle="{StaticResource NumberCell}"/>
                 </DataGrid.Columns>
             </DataGrid>
             <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" VerticalAlignment="Center"

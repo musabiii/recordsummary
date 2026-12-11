@@ -29,7 +29,7 @@
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Margin" Value="0,2,0,0"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
         </Style>
         <Style x:Key="Icon" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
@@ -44,7 +44,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Bg" CornerRadius="4" Background="Transparent" Padding="12,9">
+                        <Border x:Name="Bg" CornerRadius="4" Background="Transparent" Padding="11,8" BorderThickness="1" BorderBrush="Transparent">
                             <Grid>
                                 <Rectangle x:Name="Pill" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="-12,0,0,0"
                                            HorizontalAlignment="Left" Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Collapsed"/>
@@ -58,6 +58,9 @@
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                                 <Setter TargetName="Pill" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource FocusStrokeColorOuterBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -82,20 +85,21 @@
 
         <!-- Навигация -->
         <ListBox x:Name="Nav" Margin="8,20,4,8" BorderThickness="0" Background="Transparent" SelectionChanged="Nav_SelectionChanged"
+                 AutomationProperties.Name="Разделы настроек"
                  ItemContainerStyle="{StaticResource NavItem}">
-            <ListBoxItem Tag="General" IsSelected="True">
+            <ListBoxItem Tag="General" IsSelected="True" AutomationProperties.Name="Основное">
                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE713;"/><TextBlock Text="Основное"/></StackPanel>
             </ListBoxItem>
-            <ListBoxItem Tag="Calls">
+            <ListBoxItem Tag="Calls" AutomationProperties.Name="Звонки">
                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE717;"/><TextBlock Text="Звонки"/></StackPanel>
             </ListBoxItem>
-            <ListBoxItem Tag="Speech">
+            <ListBoxItem Tag="Speech" AutomationProperties.Name="Распознавание">
                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE8A5;"/><TextBlock Text="Распознавание"/></StackPanel>
             </ListBoxItem>
-            <ListBoxItem Tag="Summary">
+            <ListBoxItem Tag="Summary" AutomationProperties.Name="Саммари">
                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE8BD;"/><TextBlock Text="Саммари"/></StackPanel>
             </ListBoxItem>
-            <ListBoxItem Tag="About">
+            <ListBoxItem Tag="About" AutomationProperties.Name="О программе">
                 <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE946;"/><TextBlock Text="О программе"/></StackPanel>
             </ListBoxItem>
         </ListBox>
@@ -343,38 +347,42 @@
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock Style="{StaticResource Label}" Text="Сервис"/>
-                                        <TextBlock Style="{StaticResource Hint}" Text="Любой OpenAI-совместимый сервер. Ollama и LM Studio работают на этом же компьютере."/>
+                                        <TextBlock x:Name="ApiServiceLabel" Style="{StaticResource Label}" Text="Сервис"/>
+                                        <TextBlock Style="{StaticResource Hint}" Text="Ollama и LM Studio работают на этом компьютере."/>
                                     </StackPanel>
-                                    <ComboBox x:Name="ApiPresetCombo" Grid.Column="1" Width="240" VerticalAlignment="Center" SelectionChanged="ApiPreset_SelectionChanged"/>
+                                    <ComboBox x:Name="ApiPresetCombo" Grid.Column="1" Width="240" VerticalAlignment="Center"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=ApiServiceLabel}" SelectionChanged="ApiPreset_SelectionChanged"/>
                                 </Grid>
                                 <Grid Margin="0,12,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                    <TextBlock Style="{StaticResource Label}" Text="Адрес" VerticalAlignment="Center"/>
-                                    <TextBox x:Name="ApiUrlBox" Grid.Column="1" TextChanged="ApiUrl_TextChanged"/>
+                                    <TextBlock x:Name="ApiUrlLabel" Style="{StaticResource Label}" Text="Адрес" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="ApiUrlBox" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=ApiUrlLabel}"
+                                             TextChanged="ApiUrl_TextChanged"/>
                                 </Grid>
                                 <Grid Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                    <TextBlock Style="{StaticResource Label}" Text="Ключ API" VerticalAlignment="Center"/>
-                                    <PasswordBox x:Name="ApiKeyBox" Grid.Column="1"/>
+                                    <TextBlock x:Name="ApiKeyLabel" Style="{StaticResource Label}" Text="Ключ API" VerticalAlignment="Center"/>
+                                    <PasswordBox x:Name="ApiKeyBox" Grid.Column="1" AutomationProperties.LabeledBy="{Binding ElementName=ApiKeyLabel}"/>
                                 </Grid>
                                 <TextBlock x:Name="ApiKeyHint" Style="{StaticResource Hint}" Margin="140,2,0,0"/>
                                 <Grid Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Style="{StaticResource Label}" Text="Модель" VerticalAlignment="Center"/>
-                                    <ComboBox x:Name="ApiModelCombo" Grid.Column="1" IsEditable="True"/>
-                                    <Button x:Name="LoadModelsButton" Grid.Column="2" Content="Загрузить список" Margin="8,0,0,0" Click="LoadModels_Click"/>
+                                    <TextBlock x:Name="ApiModelLabel" Style="{StaticResource Label}" Text="Модель" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="ApiModelCombo" Grid.Column="1" IsEditable="True"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=ApiModelLabel}"/>
+                                    <Button x:Name="LoadModelsButton" Grid.Column="2" Content="Загрузить модели" Margin="8,0,0,0" Click="LoadModels_Click"/>
                                 </Grid>
                                 <Grid Margin="0,12,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="ApiTestResult" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,16,0" Text="Короткий запрос с этими настройками — проверить адрес, ключ и модель."/>
-                                    <Button x:Name="ApiTestButton" Grid.Column="1" MinWidth="150" Content="Проверить" Click="ApiTest_Click"/>
+                                    <TextBlock x:Name="ApiTestResult" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,16,0"
+                                               AutomationProperties.LiveSetting="Polite" Text="Отправляет короткий запрос выбранной модели."/>
+                                    <Button x:Name="ApiTestButton" Grid.Column="1" MinWidth="150" Content="Проверить API" Click="ApiTest_Click"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
                     </StackPanel>
 
-                    <TextBlock Style="{StaticResource Group}" Text="Промт"/>
+                    <TextBlock x:Name="SummaryPromptLabel" Style="{StaticResource Group}" Text="Промпт"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <Grid>
@@ -382,7 +390,8 @@
                                 <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,16,0" Text="Инструкция модели для саммари: что и в каком формате писать. После неё модели передаётся транскрипт «[чч:мм:сс] Говорящий: текст»."/>
                                 <Button Grid.Column="1" Content="Вернуть стандартный" Click="ResetPrompt_Click"/>
                             </Grid>
-                            <TextBox x:Name="SummaryPromptBox" Margin="0,10,0,0" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160" MaxHeight="360" VerticalScrollBarVisibility="Auto"/>
+                            <TextBox x:Name="SummaryPromptBox" Margin="0,10,0,0" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="160"
+                                     MaxHeight="360" VerticalScrollBarVisibility="Auto" AutomationProperties.LabeledBy="{Binding ElementName=SummaryPromptLabel}"/>
                         </StackPanel>
                     </Border>
 

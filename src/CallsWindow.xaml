@@ -25,10 +25,18 @@
         <Style x:Key="CallItem" TargetType="ListBoxItem">
             <Setter Property="Margin" Value="0,1"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="AutomationProperties.Name">
+                <Setter.Value>
+                    <MultiBinding StringFormat="{}{0}. {1}">
+                        <Binding Path="Heading"/>
+                        <Binding Path="Title"/>
+                    </MultiBinding>
+                </Setter.Value>
+            </Setter>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Bg" CornerRadius="4" Background="Transparent" Padding="12,8">
+                        <Border x:Name="Bg" CornerRadius="4" Background="Transparent" Padding="11,7" BorderThickness="1" BorderBrush="Transparent">
                             <Grid>
                                 <Rectangle x:Name="Pill" Width="3" Height="18" RadiusX="1.5" RadiusY="1.5" Margin="-12,0,0,0"
                                            HorizontalAlignment="Left" Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Collapsed"/>
@@ -42,6 +50,9 @@
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                                 <Setter TargetName="Pill" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource FocusStrokeColorOuterBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -58,9 +69,10 @@
 
         <!-- СПИСОК ЗВОНКОВ -->
         <Grid x:Name="CallsSidebar" Margin="8,12,4,8">
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <Grid Margin="4,0,4,8">
-                <TextBox x:Name="SearchBox" TextChanged="Search_TextChanged" Padding="30,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="SearchBox" TextChanged="Search_TextChanged" Padding="30,0,0,0" VerticalContentAlignment="Center"
+                         AutomationProperties.Name="Поиск по звонкам"/>
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Margin="11,0,0,0" IsHitTestVisible="False"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                 <TextBlock x:Name="SearchHint" Text="Поиск по звонкам" Margin="32,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
@@ -83,8 +95,8 @@
                             <TextBlock Text="{Binding Heading}" FontWeight="SemiBold"/>
                             <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <TextBlock x:Name="MetaText" Text="{Binding Meta}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                            <TextBlock x:Name="MetaText" Text="{Binding Meta}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                         </StackPanel>
                         <DataTemplate.Triggers>
                             <DataTrigger Binding="{Binding HasError}" Value="True">
@@ -101,6 +113,8 @@
                 </ListBox.ItemTemplate>
             </ListBox>
             <TextBlock x:Name="EmptyListText" Grid.Row="1" Style="{StaticResource Hint}" Margin="14,16,14,0" Visibility="Collapsed"/>
+            <Button Grid.Row="2" Margin="4,8,4,0" Padding="12,6" HorizontalContentAlignment="Left"
+                    Content="Расходы API…" Click="Expenses_Click"/>
         </Grid>
 
         <!-- ЗВОНОК -->
@@ -141,7 +155,6 @@
                                 <MenuItem x:Name="DeleteItem" Header="Удалить звонок…" Click="Delete_Click"/>
                                 <Separator/>
                                 <MenuItem x:Name="CheckUpdateItem" Header="Проверить обновления" Click="CheckUpdate_Click"/>
-                                <MenuItem Header="Расходы API…" Click="Expenses_Click"/>
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>

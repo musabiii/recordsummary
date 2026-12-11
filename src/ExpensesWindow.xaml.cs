@@ -39,6 +39,13 @@ public partial class ExpensesWindow : Window
         if (ExpenseGrid != null) ShowRows();
     }
 
+    void Window_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (PromptColumn == null || CompletionColumn == null) return;
+        PromptColumn.Visibility = CompletionColumn.Visibility = e.NewSize.Width >= 800
+            ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     void ShowRows()
     {
         var today = DateTime.Today;
@@ -58,7 +65,13 @@ public partial class ExpensesWindow : Window
                 g.Any(e => e.Rubles.HasValue) ? g.Sum(e => e.Rubles ?? 0m) : null,
                 g.Count(e => !e.Rubles.HasValue)))
             .OrderByDescending(row => row.Rubles).ThenBy(row => row.Provider).ThenBy(row => row.Model).ToArray();
-        TotalText.Text = $"Всего: {ApiExpenses.Describe(entries)} · Запросов: {entries.Count:N0}";
+        var priced = entries.Where(e => e.Rubles.HasValue).ToList();
+        int unpriced = entries.Count - priced.Count;
+        TotalText.Text = priced.Count == 0 ? "—" : ApiExpenses.FormatRubles(priced.Sum(e => e.Rubles!.Value));
+        System.Windows.Automation.AutomationProperties.SetName(TotalText, $"Всего за период: {TotalText.Text}");
+        RequestsText.Text = $"Запросов: {entries.Count.ToString("N0", ApiExpenses.Russian)}"
+            + (unpriced > 0 ? $" · Без стоимости: {unpriced.ToString("N0", ApiExpenses.Russian)}" : "");
+        UnpricedColumn.Visibility = unpriced > 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Text = _entries.Count == 0 ? "Здесь появятся расходы на запросы API." : "За этот период запросов нет.";
         EmptyText.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -67,5 +80,8 @@ public partial class ExpensesWindow : Window
         decimal? Rubles, int Unpriced)
     {
         public string Total => Rubles is decimal value ? ApiExpenses.FormatRubles(value) : "—";
+        public string TokenDetails => $"Входные токены: {Tokens(PromptTokens)} · Выходные токены: {Tokens(CompletionTokens)}";
+
+        static string Tokens(long? count) => count?.ToString("N0", ApiExpenses.Russian) ?? "—";
     }
 }

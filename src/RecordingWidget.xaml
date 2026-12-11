@@ -68,10 +68,15 @@
                 <Button x:Name="PauseButton" Style="{StaticResource Round}" Click="Pause_Click" ToolTip="Пауза" AutomationProperties.Name="Пауза">
                     <TextBlock x:Name="PauseIcon" Style="{StaticResource Icon}" Text="&#xE769;"/>
                 </Button>
-                <Button x:Name="StopButton" Style="{StaticResource Round}" Click="Stop_Click" ToolTip="Остановить и сделать саммари" AutomationProperties.Name="Остановить">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE71A;" Foreground="#EB4034"/>
+                <Button x:Name="StopButton" Style="{DynamicResource AccentButtonStyle}" Margin="8,0,0,0" Height="34"
+                        Padding="10,0" Click="Stop_Click" ToolTip="Остановить запись и сделать саммари" AutomationProperties.Name="Остановить запись">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE71A;" Margin="0,0,6,0"/>
+                        <TextBlock Text="Стоп" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </Button>
-                <Button x:Name="CloseButton" Style="{StaticResource Round}" Click="Close_Click" AutomationProperties.Name="Скрыть">
+                <Button x:Name="CloseButton" Style="{StaticResource Round}" Background="Transparent" BorderBrush="Transparent"
+                        Click="Close_Click" AutomationProperties.Name="Скрыть плашку">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="12"/>
                 </Button>
             </StackPanel>
