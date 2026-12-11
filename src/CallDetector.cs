@@ -1,10 +1,14 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using NAudio.CoreAudioApi;
+using NAudio.CoreAudioApi.Interfaces;
 
 namespace RecordSummary;
 
 /// <summary>
-/// Кто сейчас держит микрофон. Windows ведёт этот учёт для индикатора микрофона в трее:
-/// у приложения, которое пишет прямо сейчас, LastUsedTimeStop == 0.
+/// Кто сейчас держит микрофон по реестру Windows и активным сеансам Core Audio.
 /// </summary>
 public static class MicUsers
 {
@@ -16,7 +20,53 @@ public static class MicUsers
         var result = new List<string>();
         Scan(Base, result);
         Scan(Base + @"\NonPackaged", result);
+        AddCaptureSessions(result);
         return result;
+    }
+
+    static void AddCaptureSessions(List<string> result)
+    {
+        try
+        {
+            using var devices = new MMDeviceEnumerator();
+            foreach (var device in devices.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
+            {
+                using (device)
+                {
+                    // Устройство может отключиться между перечислением и чтением сеансов.
+                    try
+                    {
+                        var sessions = device.AudioSessionManager.Sessions;
+                        for (int i = 0; i < sessions.Count; i++)
+                        {
+                            using var session = sessions[i];
+                            var path = ActiveProcessPath(session);
+                            if (path != null && !result.Contains(path, StringComparer.OrdinalIgnoreCase))
+                                result.Add(path);
+                        }
+                    }
+                    catch (COMException) { }
+                }
+            }
+        }
+        catch (COMException) { }   // Сведения из реестра остаются доступны без Core Audio.
+    }
+
+    static string? ActiveProcessPath(AudioSessionControl session)
+    {
+        if (session.State != AudioSessionState.AudioSessionStateActive) return null;
+        var pid = (int)session.GetProcessID;
+        if (pid == 0 || pid == Environment.ProcessId) return null;
+
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return process.MainModule?.FileName;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            return null;   // Процесс успел завершиться или недоступен.
+        }
     }
 
     static void Scan(string path, List<string> result)
