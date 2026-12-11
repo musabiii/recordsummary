@@ -42,6 +42,11 @@ public interface ICallsHost
     /// <summary>Только саммари по готовому транскрипту, без распознавания.</summary>
     void Resummarize(string folder);
     void OpenSettings();
+    Version? AvailableVersion { get; }
+    bool InstallingUpdate { get; }
+    event Action? UpdateChanged;
+    Task<string?> CheckForUpdateAsync();
+    Task<string?> InstallUpdateAsync();
 }
 
 public partial class CallsWindow : Window
@@ -93,12 +98,15 @@ public partial class CallsWindow : Window
         CallsList.ItemsSource = _view;
 
         _host.CallsChanged += OnCallsChanged;
+        _host.UpdateChanged += RefreshUpdateButton;
+        RefreshUpdateButton();
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
         PreviewKeyDown += OnPreviewKeyDown;
         Closed += (_, _) =>
         {
             _host.CallsChanged -= OnCallsChanged;
+            _host.UpdateChanged -= RefreshUpdateButton;
             _timer.Stop();
             _player?.Dispose();
             CloseVideo();
@@ -241,7 +249,37 @@ public partial class CallsWindow : Window
         Tabs.SelectedIndex = _summary != null || call.Error != null ? 0 : 1;
     }
 
-    void SetHeaderButtons(bool on) => CopyButton.IsEnabled = MoreButton.IsEnabled = on;
+    void SetHeaderButtons(bool on)
+    {
+        CopyButton.IsEnabled = RenameItem.IsEnabled = OpenTranscriptItem.IsEnabled = DeleteItem.IsEnabled = on;
+        ReprocessItem.IsEnabled = ResummarizeItem.IsEnabled = on;
+    }
+
+    void RefreshUpdateButton()
+    {
+        var version = _host.AvailableVersion;
+        UpdateButton.Visibility = version == null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateButton.ToolTip = version == null ? null : $"Доступна версия {version}";
+        UpdateButton.IsEnabled = !_host.InstallingUpdate;
+        UpdateButton.Content = _host.InstallingUpdate ? "Загрузка…" : "Обновить";
+    }
+
+    async void CheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        CheckUpdateItem.IsEnabled = false;
+        try
+        {
+            if (await _host.CheckForUpdateAsync() is { } message && IsVisible)
+                MessageBox.Show(this, message, "Обновления RecordSummary");
+        }
+        finally { CheckUpdateItem.IsEnabled = true; }
+    }
+
+    async void Update_Click(object sender, RoutedEventArgs e)
+    {
+        if (await _host.InstallUpdateAsync() is { } message && IsVisible)
+            MessageBox.Show(this, message, "Обновления RecordSummary");
+    }
 
     void ShowState(string title, string text, string? button, bool busy)
     {

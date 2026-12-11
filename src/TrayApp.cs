@@ -46,10 +46,14 @@ public sealed class TrayApp : ApplicationContext, ISettingsHost, ICallsHost
     bool _takingScreenshot;
     bool _switchingVideo;
     bool _videoOnResume;
+    readonly CancellationTokenSource _updateLifetime = new();
+    Task<string?>? _updateCheck;
+    AvailableUpdate? _availableUpdate;
+    bool _installingUpdate;
     bool VideoEnabled => _video?.IsRecording == true || _videoOnResume;
     readonly SynchronizationContext _ui;
 
-    public TrayApp()
+    public TrayApp(bool showOnStart = false)
     {
         _statusItem = new ToolStripMenuItem("Жду звонка") { Enabled = false };
         _recordItem = new ToolStripMenuItem("Начать запись", null, (_, _) => ToggleRecording());
@@ -99,8 +103,10 @@ public sealed class TrayApp : ApplicationContext, ISettingsHost, ICallsHost
 
         var ui = SynchronizationContext.Current!;
         ThreadPool.RegisterWaitForSingleObject(_showWindow, (_, _) => ui.Post(_ => OpenCalls(null), null), null, -1, false);
+        if (showOnStart) _showWindow.Set();
         Log.Write("Запущено");
         UpdateMenu();
+        ui.Post(state => _ = CheckForUpdateAsync(), null);
     }
 
     // ---------- ISettingsHost ----------
@@ -622,8 +628,75 @@ public sealed class TrayApp : ApplicationContext, ISettingsHost, ICallsHost
     static void SetAutostart(bool on)
     {
         using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (on) k.SetValue("RecordSummary", $"\"{Environment.ProcessPath}\"");
+        if (on) k.SetValue("RecordSummary", $"\"{Environment.ProcessPath}\" --background");
         else k.DeleteValue("RecordSummary", false);
+    }
+
+    public Version? AvailableVersion => _availableUpdate?.Version;
+    public bool InstallingUpdate => _installingUpdate;
+    public event Action? UpdateChanged;
+
+    public Task<string?> CheckForUpdateAsync() =>
+        _updateCheck is { IsCompleted: false } ? _updateCheck : _updateCheck = CheckLatestReleaseAsync();
+
+    async Task<string?> CheckLatestReleaseAsync()
+    {
+        try
+        {
+            _availableUpdate = await Updates.CheckAsync(_updateLifetime.Token);
+            UpdateChanged?.Invoke();
+            return _availableUpdate == null ? "У тебя уже последняя версия RecordSummary." : null;
+        }
+        catch (OperationCanceledException) when (_updateLifetime.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (Exception e)
+        {
+            Log.Write($"Проверка обновлений: {e.Message}");
+            return "Не удалось проверить обновления. Попробуй ещё раз.";
+        }
+    }
+
+    public async Task<string?> InstallUpdateAsync()
+    {
+        if (_availableUpdate is not { } update || _installingUpdate) return null;
+        if (update.Package == null)
+        {
+            Shell(update.ReleasePage.AbsoluteUri);
+            return null;
+        }
+        const string busy = "Дождись завершения записи и обработки звонков, затем повтори обновление.";
+        if (_recorder != null || _processing.Count > 0) return busy;
+
+        _installingUpdate = true;
+        UpdateChanged?.Invoke();
+        string? installer = null;
+        try
+        {
+            installer = await Updates.DownloadAsync(update.Package, _updateLifetime.Token);
+            if (_recorder != null || _processing.Count > 0) return busy;
+            using var process = Process.Start(new ProcessStartInfo(installer) { UseShellExecute = true })
+                ?? throw new InvalidOperationException("Не удалось запустить установщик.");
+            installer = null; // Установщик ещё читает файл после запуска.
+            ExitThread();
+            return null;
+        }
+        catch (OperationCanceledException) when (_updateLifetime.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (Exception e)
+        {
+            Log.Write($"Установка обновления: {e.Message}");
+            return "Не удалось загрузить или запустить обновление.";
+        }
+        finally
+        {
+            if (installer != null) Updates.DeleteDownload(installer);
+            _installingUpdate = false;
+            UpdateChanged?.Invoke();
+        }
     }
 
     static void Shell(string path)
@@ -635,6 +708,8 @@ public sealed class TrayApp : ApplicationContext, ISettingsHost, ICallsHost
     {
         if (disposing)
         {
+            _updateLifetime.Cancel();
+            _updateLifetime.Dispose();
             _settings?.Close();
             _callsWindow?.Close();
             _widget?.Close();

@@ -121,6 +121,8 @@
                     <TextBlock x:Name="SubtitleText" Style="{StaticResource Hint}" Margin="0,4,0,0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                    <Button x:Name="UpdateButton" Margin="0,0,6,0" Content="Обновить"
+                            Visibility="Collapsed" Style="{DynamicResource AccentButtonStyle}" Click="Update_Click"/>
                     <Button x:Name="CopyButton" Click="Copy_Click" ToolTip="Скопировать саммари в Markdown" AutomationProperties.Name="Копировать">
                         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" Margin="0,0,8,0"/><TextBlock Text="Копировать"/></StackPanel>
                     </Button>
@@ -131,12 +133,14 @@
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE712;"/>
                         <Button.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="Переименовать" Click="Rename_Click"/>
+                                <MenuItem x:Name="RenameItem" Header="Переименовать" Click="Rename_Click"/>
                                 <MenuItem x:Name="ResummarizeItem" Header="Заново сделать саммари" ToolTip="По готовому транскрипту, без распознавания — например, после смены промта или модели" Click="Resummarize_Click"/>
                                 <MenuItem x:Name="ReprocessItem" Header="Заново распознать и сделать саммари" Click="Reprocess_Click"/>
-                                <MenuItem Header="Открыть transcript.md" Click="OpenTranscript_Click"/>
+                                <MenuItem x:Name="OpenTranscriptItem" Header="Открыть transcript.md" Click="OpenTranscript_Click"/>
                                 <Separator/>
-                                <MenuItem Header="Удалить звонок…" Click="Delete_Click"/>
+                                <MenuItem x:Name="DeleteItem" Header="Удалить звонок…" Click="Delete_Click"/>
+                                <Separator/>
+                                <MenuItem x:Name="CheckUpdateItem" Header="Проверить обновления" Click="CheckUpdate_Click"/>
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>

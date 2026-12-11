@@ -21,16 +21,20 @@ static class Program
         if (args.Length == 2 && args[0] == "--summary")
             return Process(args[1], true).GetAwaiter().GetResult();
 
+        bool background = args is ["--background"];
         using var mutex = new Mutex(true, @"Local\RecordSummary.SingleInstance" + TrayApp.InstanceSuffix, out bool first);
         if (!first)
         {
             // Уже запущено: повторный запуск открывает окно записей работающего экземпляра.
-            try { using var show = EventWaitHandle.OpenExisting(TrayApp.ShowWindowEvent); show.Set(); } catch { }
+            if (!background)
+            {
+                try { using var show = EventWaitHandle.OpenExisting(TrayApp.ShowWindowEvent); show.Set(); } catch { }
+            }
             return 0;
         }
 
         ApplicationConfiguration.Initialize();
-        Application.Run(new TrayApp());
+        Application.Run(new TrayApp(showOnStart: args is ["--show"]));
         return 0;
     }
 
