@@ -21,12 +21,15 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Margin="0,0,0,16">
-            <TextBlock Text="Всего за период" FontWeight="SemiBold"/>
-            <TextBlock x:Name="TotalText" FontSize="36" FontWeight="SemiBold" Margin="0,2,0,4"
-                       AutomationProperties.LiveSetting="Polite"/>
-            <TextBlock x:Name="RequestsText" TextWrapping="Wrap"/>
-        </StackPanel>
+        <Border Margin="0,0,0,16" Padding="0,0,0,16" BorderThickness="0,0,0,1"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+            <StackPanel>
+                <TextBlock Text="Всего за период" FontSize="13" FontWeight="SemiBold"/>
+                <TextBlock x:Name="TotalText" FontSize="36" FontWeight="SemiBold" Margin="0,2,0,4"
+                           AutomationProperties.LiveSetting="Polite"/>
+                <TextBlock x:Name="RequestsText" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
 
         <DockPanel Grid.Row="1" Margin="0,0,0,12" LastChildFill="False">
             <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="Обновить данные" Click="Refresh_Click"/>
@@ -46,6 +49,7 @@
         <Grid Grid.Row="2">
             <DataGrid x:Name="ExpenseGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
                       CanUserResizeRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                      AlternatingRowBackground="{DynamicResource SubtleFillColorTertiaryBrush}"
                       AutomationProperties.Name="Разбивка расходов API">
                 <DataGrid.RowStyle>
                     <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
@@ -57,7 +61,7 @@
                     <DataGridTextColumn Header="Провайдер" Binding="{Binding Provider}" Width="110" ElementStyle="{StaticResource ExpenseCell}"/>
                     <DataGridTextColumn x:Name="ModelColumn" Header="Модель" Binding="{Binding Model}" Width="*" MinWidth="160"
                                         ElementStyle="{StaticResource ExpenseCell}"/>
-                    <DataGridTextColumn Header="Запросы" Binding="{Binding Requests}" Width="66" ElementStyle="{StaticResource NumberCell}"/>
+                    <DataGridTextColumn Header="Запросы" Binding="{Binding Requests}" Width="76" ElementStyle="{StaticResource NumberCell}"/>
                     <DataGridTextColumn x:Name="PromptColumn" Header="Вход, токены" Binding="{Binding PromptTokens, StringFormat=N0, TargetNullValue=—}"
                                         Width="100" ElementStyle="{StaticResource NumberCell}"/>
                     <DataGridTextColumn x:Name="CompletionColumn" Header="Выход, токены" Binding="{Binding CompletionTokens, StringFormat=N0, TargetNullValue=—}"

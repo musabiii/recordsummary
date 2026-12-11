@@ -25,30 +25,24 @@
         <Style x:Key="CallItem" TargetType="ListBoxItem">
             <Setter Property="Margin" Value="0,1"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="AutomationProperties.Name">
-                <Setter.Value>
-                    <MultiBinding StringFormat="{}{0}. {1}">
-                        <Binding Path="Heading"/>
-                        <Binding Path="Title"/>
-                    </MultiBinding>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="Bg" CornerRadius="4" Background="Transparent" Padding="11,7" BorderThickness="1" BorderBrush="Transparent">
                             <Grid>
-                                <Rectangle x:Name="Pill" Width="3" Height="18" RadiusX="1.5" RadiusY="1.5" Margin="-12,0,0,0"
+                                <Rectangle x:Name="Pill" Width="4" Height="24" RadiusX="2" RadiusY="2" Margin="-12,0,0,0"
                                            HorizontalAlignment="Left" Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Collapsed"/>
                                 <ContentPresenter/>
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
                                 <Setter TargetName="Pill" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
@@ -70,7 +64,8 @@
         <!-- СПИСОК ЗВОНКОВ -->
         <Grid x:Name="CallsSidebar" Margin="8,12,4,8">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <Grid Margin="4,0,4,8">
+            <Border Grid.RowSpan="3" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" IsHitTestVisible="False"/>
+            <Grid Margin="4,0,12,8">
                 <TextBox x:Name="SearchBox" TextChanged="Search_TextChanged" Padding="30,0,0,0" VerticalContentAlignment="Center"
                          AutomationProperties.Name="Поиск по звонкам"/>
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Margin="11,0,0,0" IsHitTestVisible="False"
@@ -78,13 +73,15 @@
                 <TextBlock x:Name="SearchHint" Text="Поиск по звонкам" Margin="32,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
             </Grid>
-            <ListBox x:Name="CallsList" Grid.Row="1" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource CallItem}"
-                     SelectionChanged="CallsList_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox x:Name="CallsList" Grid.Row="1" Margin="0,0,8,0" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource CallItem}"
+                     SelectionChanged="CallsList_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling">
                 <ListBox.GroupStyle>
                     <GroupStyle>
                         <GroupStyle.HeaderTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding Name}" FontSize="12" Margin="12,12,0,4" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Margin="12,12,0,4"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                             </DataTemplate>
                         </GroupStyle.HeaderTemplate>
                     </GroupStyle>
@@ -92,10 +89,11 @@
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <StackPanel>
-                            <TextBlock Text="{Binding Heading}" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                            <TextBlock x:Name="MetaText" Text="{Binding Meta}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                            <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            <TextBlock Text="{Binding Heading}" FontSize="12" Margin="0,2,0,0"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            <TextBlock x:Name="MetaText" Text="{Binding Meta}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                         </StackPanel>
                         <DataTemplate.Triggers>
@@ -113,7 +111,7 @@
                 </ListBox.ItemTemplate>
             </ListBox>
             <TextBlock x:Name="EmptyListText" Grid.Row="1" Style="{StaticResource Hint}" Margin="14,16,14,0" Visibility="Collapsed"/>
-            <Button Grid.Row="2" Margin="4,8,4,0" Padding="12,6" HorizontalContentAlignment="Left"
+            <Button Grid.Row="2" Margin="4,8,12,0" Padding="12,6" HorizontalContentAlignment="Left"
                     Content="Расходы API…" Click="Expenses_Click"/>
         </Grid>
 
@@ -192,7 +190,8 @@
                                 ToolTip="Воспроизведение / пауза (пробел)" AutomationProperties.Name="Воспроизведение">
                             <TextBlock x:Name="PlayIcon" Style="{StaticResource Icon}" FontSize="16" Text="&#xE768;" HorizontalAlignment="Center"/>
                         </Button>
-                        <TextBlock x:Name="TimeText" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" FontFamily="Consolas" FontSize="13"/>
+                        <TextBlock x:Name="TimeText" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
+                                   FontFamily="Consolas" FontSize="14" FontWeight="SemiBold"/>
                         <ToggleButton x:Name="VideoToggle" Grid.Column="2" HorizontalAlignment="Right" Margin="0,0,12,0" IsChecked="True"
                                       Visibility="Collapsed" Checked="VideoToggle_Changed" Unchecked="VideoToggle_Changed" ToolTip="Показать или скрыть видео экрана">
                             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE714;" Margin="0,0,8,0"/><TextBlock Text="Видео"/></StackPanel>
@@ -206,6 +205,7 @@
                         </StackPanel>
                     </Grid>
                     <!-- Карта разговора: скриншоты, кто когда говорил; клик — перемотка -->
+                    <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0"/>
                     <Grid Margin="0,8,0,2">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="84"/><ColumnDefinition/></Grid.ColumnDefinitions>
                         <Grid.RowDefinitions><RowDefinition Height="14"/><RowDefinition Height="16"/><RowDefinition Height="16"/></Grid.RowDefinitions>
@@ -223,12 +223,34 @@
             <!-- Саммари / транскрипт -->
             <Grid x:Name="CallContent" Grid.Row="2">
             <TabControl x:Name="Tabs" Padding="0,8,0,0">
+                <TabControl.Resources>
+                    <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                        <Setter Property="MinHeight" Value="32"/>
+                        <Setter Property="HeaderTemplate">
+                            <Setter.Value>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
+                                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </TabControl.Resources>
                 <TabItem Header="Саммари">
                     <ScrollViewer x:Name="SummaryScroll" VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="SummaryPanel" Margin="2,4,12,12" MaxWidth="820" HorizontalAlignment="Left"/>
                     </ScrollViewer>
                 </TabItem>
-                <TabItem Header="Транскрипт">
+                <TabItem x:Name="TranscriptTab" Header="Транскрипт">
                     <ScrollViewer x:Name="TranscriptScroll" VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="TranscriptPanel" Margin="0,4,12,12" MaxWidth="820" HorizontalAlignment="Left"/>
                     </ScrollViewer>

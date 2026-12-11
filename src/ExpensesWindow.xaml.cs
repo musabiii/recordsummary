@@ -80,7 +80,8 @@ public partial class ExpensesWindow : Window
         decimal? Rubles, int Unpriced)
     {
         public string Total => Rubles is decimal value ? ApiExpenses.FormatRubles(value) : "—";
-        public string TokenDetails => $"Входные токены: {Tokens(PromptTokens)} · Выходные токены: {Tokens(CompletionTokens)}";
+        public string TokenDetails => (Model.Length > 0 ? Model + Environment.NewLine : "") +
+            $"Входные токены: {Tokens(PromptTokens)} · Выходные токены: {Tokens(CompletionTokens)}";
 
         static string Tokens(long? count) => count?.ToString("N0", ApiExpenses.Russian) ?? "—";
     }

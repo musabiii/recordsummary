@@ -18,7 +18,7 @@
     <SelfContained>false</SelfContained>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>RecordSummary</AssemblyName>
-    <Version>0.1.3</Version>
+    <Version>0.1.4</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <RootNamespace>RecordSummary</RootNamespace>
     <ServerGarbageCollection>false</ServerGarbageCollection>

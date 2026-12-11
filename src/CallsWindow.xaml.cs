@@ -72,6 +72,7 @@ public partial class CallsWindow : Window
     VideoSegment? _videoSeg;      // фрагмент, открытый в VideoView
     bool _videoReady, _videoPlaying;
     bool _videoExpanded;
+    bool _transcriptBuilt;
     WindowState _windowStateBeforeVideo;
     Rectangle? _playhead;
     int _current = -1, _ticks;
@@ -99,6 +100,7 @@ public partial class CallsWindow : Window
         CallsList.ItemsSource = _view;
 
         _host.CallsChanged += OnCallsChanged;
+        Tabs.SelectionChanged += Tabs_SelectionChanged;
         _host.UpdateChanged += RefreshUpdateButton;
         RefreshUpdateButton();
         _timer.Tick += (_, _) => Tick();
@@ -109,7 +111,9 @@ public partial class CallsWindow : Window
             _host.CallsChanged -= OnCallsChanged;
             _host.UpdateChanged -= RefreshUpdateButton;
             _timer.Stop();
-            _player?.Dispose();
+            var player = _player;
+            _player = null;
+            player?.Dispose();
             CloseVideo();
         };
 
@@ -184,12 +188,14 @@ public partial class CallsWindow : Window
     void ShowCall(CallRecord? call)
     {
         SetVideoExpanded(false);
+        Tabs.Visibility = Visibility.Collapsed;
         _player?.Dispose();
         _player = null;
         _call = call;
         _summary = null;
         _utterances = [];
         _utteranceViews.Clear();
+        _transcriptBuilt = false;
         _current = -1;
         _shots = call != null && call.State != CallState.Recording ? Screenshots.List(call.Folder) : [];
         _videos = call != null && call.State != CallState.Recording ? Videos.List(call.Folder) : [];
@@ -241,13 +247,13 @@ public partial class CallsWindow : Window
         }
 
         StatePanel.Visibility = Visibility.Collapsed;
-        Tabs.Visibility = Visibility.Visible;
         _utterances = Transcript.Load(call.Folder);
         _summary = SummaryDoc.Load(call.Folder);
         BuildSummary();
-        BuildTranscript();
         DrawTimeline();
         Tabs.SelectedIndex = _summary != null || call.Error != null ? 0 : 1;
+        Tabs.Visibility = Visibility.Visible;
+        ShowTranscriptIfSelected();
     }
 
     void SetHeaderButtons(bool on)
@@ -333,11 +339,16 @@ public partial class CallsWindow : Window
             switch (line)
             {
                 case SummaryHeading h:
-                    SummaryPanel.Children.Add(new TextBlock
+                    bool subheading = h.Level == 3;
+                    var heading = new TextBlock
                     {
-                        Text = h.Text, FontSize = 16, FontWeight = FontWeights.SemiBold,
-                        Margin = new Thickness(0, first ? 0 : 18, 0, 6),
-                    });
+                        Text = h.Text, FontSize = subheading ? 14 : 17, FontWeight = FontWeights.SemiBold,
+                        TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, first ? 0 : subheading ? 12 : 22, 0, subheading ? 4 : 8),
+                    };
+                    System.Windows.Automation.AutomationProperties.SetHeadingLevel(heading, subheading
+                        ? System.Windows.Automation.AutomationHeadingLevel.Level3
+                        : System.Windows.Automation.AutomationHeadingLevel.Level2);
+                    SummaryPanel.Children.Add(heading);
                     break;
                 case SummaryText t:
                     SummaryPanel.Children.Add(Rich(t.Text, new Thickness(0, 0, 0, 4)));
@@ -346,7 +357,9 @@ public partial class CallsWindow : Window
                     var row = new Grid { Margin = new Thickness(0, 0, 0, 4) };
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
                     row.ColumnDefinitions.Add(new ColumnDefinition());
-                    row.Children.Add(new TextBlock { Text = "•", Foreground = Res("TextFillColorSecondaryBrush") });
+                    var bullet = new TextBlock { Text = "•" };
+                    bullet.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+                    row.Children.Add(bullet);
                     var text = Rich(b.Text, new Thickness(0));
                     Grid.SetColumn(text, 1);
                     row.Children.Add(text);
@@ -362,9 +375,10 @@ public partial class CallsWindow : Window
         {
             var text = new TextBlock
             {
-                Text = expense, TextWrapping = TextWrapping.Wrap, Foreground = Res("TextFillColorSecondaryBrush"),
+                Text = expense, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 18, 0, 0),
             };
+            text.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             SummaryPanel.Children.Add(text);
         }
     }
@@ -380,7 +394,7 @@ public partial class CallsWindow : Window
         void Style(bool done)
         {
             label.TextDecorations = done ? TextDecorations.Strikethrough : null;
-            label.Foreground = done ? Res("TextFillColorTertiaryBrush") : Res("TextFillColorPrimaryBrush");
+            label.SetResourceReference(TextBlock.ForegroundProperty, done ? "TextFillColorSecondaryBrush" : "TextFillColorPrimaryBrush");
         }
         Style(task.Done);
         // Checked/Unchecked, а не Click: Click не приходит при переключении через экранный диктор и UI Automation.
@@ -418,8 +432,21 @@ public partial class CallsWindow : Window
 
     // ---------- Транскрипт ----------
 
+    void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.Source == Tabs) ShowTranscriptIfSelected();
+    }
+
+    void ShowTranscriptIfSelected()
+    {
+        if (_transcriptBuilt || Tabs.Visibility != Visibility.Visible || Tabs.SelectedItem != TranscriptTab) return;
+        BuildTranscript();
+        Tick();
+    }
+
     void BuildTranscript()
     {
+        _transcriptBuilt = true;
         TranscriptPanel.Children.Clear();
         _utteranceViews.Clear();
         _current = -1;
@@ -448,7 +475,11 @@ public partial class CallsWindow : Window
             });
             var body = new StackPanel();
             body.Children.Add(new TextBlock { Text = u.Speaker, FontWeight = FontWeights.SemiBold, Foreground = u.Speaker == Transcript.Me ? MeBrush : ThemBrush });
-            body.Children.Add(new TextBlock { Text = u.Text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0), LineHeight = 21 });
+            body.Children.Add(new TextBlock
+            {
+                Text = u.Text, FontWeight = FontWeights.Normal, TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 2, 0, 0), LineHeight = 21,
+            });
             Grid.SetColumn(body, 1);
             grid.Children.Add(body);
 
@@ -525,7 +556,7 @@ public partial class CallsWindow : Window
         if (_call == null) return;
         _shots = Screenshots.List(_call.Folder);
         BuildShots();
-        BuildTranscript();
+        if (_transcriptBuilt) BuildTranscript();
         DrawTimeline();
     }
 

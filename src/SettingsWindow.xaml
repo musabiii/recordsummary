@@ -18,6 +18,7 @@
             <Setter Property="Margin" Value="0,0,0,20"/>
         </Style>
         <Style x:Key="Group" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="2,18,0,8"/>
         </Style>
@@ -53,10 +54,12 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
                                 <Setter TargetName="Pill" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
@@ -84,6 +87,8 @@
         </Grid.RowDefinitions>
 
         <!-- Навигация -->
+        <Border Margin="0,20,0,8" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                IsHitTestVisible="False"/>
         <ListBox x:Name="Nav" Margin="8,20,4,8" BorderThickness="0" Background="Transparent" SelectionChanged="Nav_SelectionChanged"
                  AutomationProperties.Name="Разделы настроек"
                  ItemContainerStyle="{StaticResource NavItem}">

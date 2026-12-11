@@ -6,7 +6,10 @@ namespace RecordSummary;
 
 /// <summary>Строка саммари: заголовок раздела, пункт списка, задача с галочкой или обычный текст.</summary>
 public abstract record SummaryLine(int LineIndex);
-public sealed record SummaryHeading(int LineIndex, string Text) : SummaryLine(LineIndex);
+public sealed record SummaryHeading(int LineIndex, string Text) : SummaryLine(LineIndex)
+{
+    public int Level { get; init; } = 2;
+}
 public sealed record SummaryBullet(int LineIndex, string Text) : SummaryLine(LineIndex);
 public sealed record SummaryText(int LineIndex, string Text) : SummaryLine(LineIndex);
 public sealed record SummaryTask(int LineIndex, bool Done, string Text, TimeSpan? At) : SummaryLine(LineIndex);
@@ -16,6 +19,7 @@ public sealed class SummaryDoc
 {
     static readonly Regex Task = new(@"^\s*[-*] \[( |x|X)\] (.*?)\s*(?:\[(\d{1,2}:\d{2}(?::\d{2})?)\])?\s*$", RegexOptions.Compiled);
     static readonly Regex Bullet = new(@"^\s*(?:[-*]|\d+\.) (.*)$", RegexOptions.Compiled);
+    static readonly Regex Heading = new(@"^ {0,3}(#{2,3})(?:[ \t]+(.*?)[ \t]+#+|[ \t]+#+|[ \t]+(.*))?$", RegexOptions.Compiled);
 
     readonly string _path;
     readonly string[] _lines;
@@ -38,7 +42,14 @@ public sealed class SummaryDoc
             if (line == "---") break;   // дальше — подпись "Саммари: модель"
             if (line.Length == 0) continue;
             if (line.StartsWith("# ")) { Title ??= line[2..].Trim(); continue; }
-            if (line.StartsWith("## ")) { Lines.Add(new SummaryHeading(i, line[3..].Trim())); continue; }
+            var heading = Heading.Match(line);
+            if (heading.Success)
+            {
+                var text = (heading.Groups[2].Success ? heading.Groups[2].Value : heading.Groups[3].Value).Trim();
+                if (text.Length > 0)
+                    Lines.Add(new SummaryHeading(i, text) { Level = heading.Groups[1].Length });
+                continue;
+            }
             var t = Task.Match(line);
             if (t.Success)
             {
@@ -137,6 +148,7 @@ public sealed class CallRecord : System.ComponentModel.INotifyPropertyChanged
     }
 
     public string Heading => $"{App} · {StartedAt:HH:mm}";
+    public string AccessibleName => $"{Heading}. {Title}";
 
     public string Meta => State switch
     {
