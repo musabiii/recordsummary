@@ -19,6 +19,8 @@ public sealed class ApiLlm : ILlm
 
     public string Name => $"{_cfg.ApiModel} ({new Uri(_cfg.ApiBaseUrl).Host})";
     public int MaxInputChars => _cfg.ApiMaxInputChars;
+    public int MaxSummaryTokens => _cfg.ApiMaxOutputTokens;
+    internal bool LastResponseTruncated { get; private set; }
 
     public ApiLlm(Config cfg)
     {
@@ -71,10 +73,18 @@ public sealed class ApiLlm : ILlm
             _expenses.Add(await ApiExpenses.RecordAsync(address.Host, _cfg.ApiModel, json));
         // OpenRouter может вернуть 200 с ошибкой провайдера внутри.
         if (json?["error"] is JsonNode error) throw new HttpRequestException($"{_cfg.ApiModel}: {error["message"] ?? error}");
-        var content = json?["choices"]?[0]?["message"]?["content"]?.GetValue<string>()
-            ?? throw new HttpRequestException($"Пустой ответ: {Truncate(body)}");
+        var choice = (json?["choices"] as JsonArray)?.FirstOrDefault();
         var usage = json?["usage"];
-        Log.Write($"API {_cfg.ApiModel}: {usage?["prompt_tokens"]} → {usage?["completion_tokens"]} токенов");
+        var reason = choice?["finish_reason"]?.GetValue<string>();
+        LastResponseTruncated = reason == "length" || (string.IsNullOrEmpty(reason) &&
+            usage?["completion_tokens"] is JsonValue count && count.TryGetValue<int>(out var tokens) && tokens >= maxTokens);
+        Log.Write($"API {_cfg.ApiModel}: {usage?["prompt_tokens"]} → {usage?["completion_tokens"]} токенов, " +
+            $"лимит {maxTokens}, завершение: {reason ?? "не указано"}");
+        var content = choice?["message"]?["content"]?.GetValue<string>();
+        if (string.IsNullOrWhiteSpace(content))
+            throw new HttpRequestException(LastResponseTruncated
+                ? $"Достигнут лимит ответа API ({maxTokens} токенов), модель не вернула текст."
+                : $"{_cfg.ApiModel}: API не вернул текст ответа.");
         return content;
     }
 

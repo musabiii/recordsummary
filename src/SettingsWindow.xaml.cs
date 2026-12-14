@@ -149,7 +149,7 @@ public partial class SettingsWindow : System.Windows.Window
         ApiUrlBox.Text = c.ApiBaseUrl;   // выбирает пресет по адресу
         ApiKeyBox.Password = c.ApiKey;
         ApiModelCombo.Text = c.ApiModel;
-        SummaryPromptBox.Text = string.IsNullOrWhiteSpace(c.SummaryPrompt) ? Summarizer.DefaultPrompt : c.SummaryPrompt;
+        LoadPrompts(c.Clone().Prompts);
         UpdateProvider();
     }
 
@@ -190,9 +190,7 @@ public partial class SettingsWindow : System.Windows.Window
         c.ApiBaseUrl = ApiUrlBox.Text.Trim();
         c.ApiKey = ApiKeyBox.Password.Trim();
         c.ApiModel = ApiModelCombo.Text.Trim();
-        // Стандартный не сохраняем текстом: тогда его улучшения в новых версиях дойдут и до этого config.json.
-        var prompt = SummaryPromptBox.Text.Trim();
-        c.SummaryPrompt = prompt == Summarizer.DefaultPrompt.Trim() ? "" : prompt;
+        c.Prompts = CollectPrompts();
         return c;
     }
 
@@ -244,7 +242,9 @@ public partial class SettingsWindow : System.Windows.Window
         CallsPage.Visibility = tag == "Calls" ? Visibility.Visible : Visibility.Collapsed;
         SpeechPage.Visibility = tag == "Speech" ? Visibility.Visible : Visibility.Collapsed;
         SummaryPage.Visibility = tag == "Summary" ? Visibility.Visible : Visibility.Collapsed;
+        PromptsPage.Visibility = tag == "Prompts" ? Visibility.Visible : Visibility.Collapsed;
         AboutPage.Visibility = tag == "About" ? Visibility.Visible : Visibility.Collapsed;
+        PageScroll.ScrollToTop();
         if (tag == "Calls") RefreshMicUsers();
     }
 
@@ -267,8 +267,6 @@ public partial class SettingsWindow : System.Windows.Window
     {
         if (SpeakerCountCombo != null) SpeakerCountCombo.IsEnabled = SplitSpeakersCheck.IsChecked == true;
     }
-
-    void ResetPrompt_Click(object sender, RoutedEventArgs e) => SummaryPromptBox.Text = Summarizer.DefaultPrompt;
 
     // ---------- Основное ----------
 
@@ -487,6 +485,7 @@ public partial class SettingsWindow : System.Windows.Window
     {
         try
         {
+            if (!ValidatePrompts()) return false;
             _host.Autostart = AutostartCheck.IsChecked == true;
             _host.Apply(Collect());
             StatusText.Text = "Настройки сохранены";

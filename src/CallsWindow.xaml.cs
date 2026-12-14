@@ -40,7 +40,7 @@ public interface ICallsHost
     event Action? CallsChanged;
     void Reprocess(string folder);
     /// <summary>Только саммари по готовому транскрипту, без распознавания.</summary>
-    void Resummarize(string folder);
+    void Resummarize(string folder, PromptChoice? choice = null);
     void OpenSettings();
     void OpenExpenses();
     Version? AvailableVersion { get; }
@@ -201,6 +201,7 @@ public partial class CallsWindow : Window
         _videos = call != null && call.State != CallState.Recording ? Videos.List(call.Folder) : [];
         CloseVideo();
         SummaryPanel.Children.Clear();
+        SummaryScroll.ScrollToTop();
         TranscriptPanel.Children.Clear();
         BuildShots();
         VideoToggle.Visibility = _videos.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -312,7 +313,16 @@ public partial class CallsWindow : Window
             var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Res("SystemFillColorCriticalBrush") };
             text.Inlines.Add(new Run("Саммари не получилось: " + error + " "));
             var retry = new Hyperlink(new Run("Повторить"));
-            retry.Click += (s, e) => Resummarize_Click(s, e);   // транскрипт есть, упало только саммари
+            retry.Click += (s, e) =>
+            {
+                if (_host.Current.Prompts.Purposes.Count == 0) Resummarize_Click(s, e);
+                else
+                {
+                    var menu = new System.Windows.Controls.ContextMenu { PlacementTarget = text };
+                    AddPurposeItems(menu);
+                    menu.IsOpen = true;
+                }
+            };
             text.Inlines.Add(retry);
             SummaryPanel.Children.Add(new Border
             {
@@ -332,6 +342,14 @@ public partial class CallsWindow : Window
             });
             return;
         }
+
+        if (_summary.Truncated)
+            SummaryPanel.Children.Add(new Border
+            {
+                Child = Rich(SummaryDoc.TruncatedNotice, new Thickness(0)),
+                Background = Res("SystemFillColorCautionBackgroundBrush"),
+                Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 14), CornerRadius = new CornerRadius(6),
+            });
 
         bool first = true;
         foreach (var line in _summary.Lines)
@@ -353,6 +371,15 @@ public partial class CallsWindow : Window
                 case SummaryText t:
                     SummaryPanel.Children.Add(Rich(t.Text, new Thickness(0, 0, 0, 4)));
                     break;
+                case SummaryRule:
+                    SummaryPanel.Children.Add(new Border
+                    {
+                        Height = 1, Margin = new Thickness(0, 10, 0, 10), Background = Res("CardStrokeColorDefaultBrush"),
+                    });
+                    break;
+                case SummaryTable table:
+                    SummaryPanel.Children.Add(TableView(table));
+                    break;
                 case SummaryBullet b:
                     var row = new Grid { Margin = new Thickness(0, 0, 0, 4) };
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
@@ -369,17 +396,67 @@ public partial class CallsWindow : Window
                     SummaryPanel.Children.Add(TaskRow(task));
                     break;
             }
-            first = false;
+            first = line is SummaryRule;
         }
-        if (_summary.Expense is { } expense)
+        foreach (var detail in new[] { _summary.Purpose, _summary.Expense }.OfType<string>())
         {
             var text = new TextBlock
             {
-                Text = expense, TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 18, 0, 0),
+                Text = detail, TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, detail == _summary.Expense && _summary.Purpose != null ? 3 : 18, 0, 0),
             };
             text.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             SummaryPanel.Children.Add(text);
+        }
+    }
+
+    // У таблицы только горизонтальная полоса. Колесо мыши прокручивает всё саммари.
+    sealed class TableScrollViewer : ScrollViewer
+    {
+        protected override void OnMouseWheel(System.Windows.Input.MouseWheelEventArgs e) { }
+    }
+
+    UIElement TableView(SummaryTable table)
+    {
+        var grid = new Grid();
+        var scroll = new TableScrollViewer
+        {
+            Content = grid, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(0, 4, 0, 8),
+        };
+        // Пока таблица помещается, распределяем ширину окна между столбцами. Длинные таблицы можно прокручивать.
+        grid.SetBinding(WidthProperty, new System.Windows.Data.Binding(nameof(ScrollViewer.ViewportWidth)) { Source = scroll });
+        for (int col = 0; col < table.Headers.Length; col++)
+        {
+            int length = table.Rows.Select(row => row[col].Length).Append(table.Headers[col].Length).Max();
+            double width = length switch { <= 3 => 42, <= 12 => 100, <= 35 => 130, _ => 180 };
+            grid.MinWidth += width;
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width, GridUnitType.Star) });
+        }
+
+        AddRow(table.Headers);
+        foreach (var row in table.Rows) AddRow(row);
+        return scroll;
+
+        void AddRow(string[] cells)
+        {
+            int row = grid.RowDefinitions.Count;
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (int col = 0; col < cells.Length; col++)
+            {
+                var text = Rich(cells[col], new Thickness(0));
+                if (row == 0) text.FontWeight = FontWeights.SemiBold;
+                var cell = new Border
+                {
+                    Child = text, Padding = new Thickness(8, 6, 8, 6),
+                    BorderThickness = new Thickness(col == 0 ? 1 : 0, row == 0 ? 1 : 0, 1, 1),
+                    BorderBrush = Res("CardStrokeColorDefaultBrush"),
+                    Background = row == 0 ? Res("SubtleFillColorSecondaryBrush") : null,
+                };
+                Grid.SetRow(cell, row);
+                Grid.SetColumn(cell, col);
+                grid.Children.Add(cell);
+            }
         }
     }
 
@@ -389,7 +466,7 @@ public partial class CallsWindow : Window
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var label = new TextBlock { Text = task.Text, TextWrapping = TextWrapping.Wrap };
+        var label = Rich(task.Text, new Thickness(0));
         var check = new CheckBox { Content = label, IsChecked = task.Done, VerticalContentAlignment = VerticalAlignment.Center };
         void Style(bool done)
         {
@@ -426,7 +503,7 @@ public partial class CallsWindow : Window
         var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = margin, LineHeight = 21 };
         var parts = Regex.Split(text, @"\*\*(.+?)\*\*");
         for (int i = 0; i < parts.Length; i++)
-            if (parts[i].Length > 0) tb.Inlines.Add(new Run(parts[i]) { FontWeight = i % 2 == 1 ? FontWeights.SemiBold : FontWeights.Normal });
+            if (parts[i].Length > 0) tb.Inlines.Add(i % 2 == 1 ? new Run(parts[i]) { FontWeight = FontWeights.SemiBold } : new Run(parts[i]));
         return tb;
     }
 
@@ -938,6 +1015,28 @@ public partial class CallsWindow : Window
         MoreButton.ContextMenu.IsOpen = true;
     }
 
+    void MoreMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        // Пока окно записей открыто, пользователь мог изменить назначения в настройках.
+        ResummarizeItem.Items.Clear();
+        if (_host.Current.Prompts.Purposes.Count > 0) AddPurposeItems(ResummarizeItem);
+    }
+
+    void AddPurposeItems(ItemsControl menu)
+    {
+        foreach (var choice in _host.Current.Prompts.Choices())
+        {
+            var item = new System.Windows.Controls.MenuItem
+            {
+                Header = $"{choice.Purpose}  ·  {choice.Name}".Replace("_", "__"),
+                ToolTip = "Заменить саммари этой записи. Промт по умолчанию не изменится.",
+                Tag = choice,
+            };
+            item.Click += Resummarize_Click;
+            menu.Items.Add(item);
+        }
+    }
+
     void Reprocess_Click(object sender, RoutedEventArgs e)
     {
         if (_call == null || _call.State is CallState.Recording or CallState.Processing) return;
@@ -948,8 +1047,10 @@ public partial class CallsWindow : Window
 
     void Resummarize_Click(object sender, RoutedEventArgs e)
     {
+        e.Handled = true;
         if (_call == null || _call.State is CallState.Recording or CallState.Processing) return;
-        _host.Resummarize(_call.Folder);
+        var choice = (sender as System.Windows.Controls.MenuItem)?.Tag as PromptChoice;
+        _host.Resummarize(_call.Folder, choice);
     }
 
     void Delete_Click(object sender, RoutedEventArgs e)

@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace RecordSummary;
 
-/// <summary>Строка саммари: заголовок раздела, пункт списка, задача с галочкой или обычный текст.</summary>
+/// <summary>Блок саммари с номером исходной строки в Markdown.</summary>
 public abstract record SummaryLine(int LineIndex);
 public sealed record SummaryHeading(int LineIndex, string Text) : SummaryLine(LineIndex)
 {
@@ -13,35 +13,64 @@ public sealed record SummaryHeading(int LineIndex, string Text) : SummaryLine(Li
 public sealed record SummaryBullet(int LineIndex, string Text) : SummaryLine(LineIndex);
 public sealed record SummaryText(int LineIndex, string Text) : SummaryLine(LineIndex);
 public sealed record SummaryTask(int LineIndex, bool Done, string Text, TimeSpan? At) : SummaryLine(LineIndex);
+public sealed record SummaryRule(int LineIndex) : SummaryLine(LineIndex);
+public sealed record SummaryTable(int LineIndex, string[] Headers, List<string[]> Rows) : SummaryLine(LineIndex);
 
-/// <summary>summary.md, разобранный для показа. Формат фиксирован промптом (см. Summarizer).</summary>
+/// <summary>Саммари в Markdown. Подпись приложения не входит в текст для показа и копирования.</summary>
 public sealed class SummaryDoc
 {
+    internal const string TruncatedNotice = "Достигнут лимит ответа API. Саммари может быть неполным.";
+    internal const string PurposePrefix = "Назначение: ";
     static readonly Regex Task = new(@"^\s*[-*] \[( |x|X)\] (.*?)\s*(?:\[(\d{1,2}:\d{2}(?::\d{2})?)\])?\s*$", RegexOptions.Compiled);
     static readonly Regex Bullet = new(@"^\s*(?:[-*]|\d+\.) (.*)$", RegexOptions.Compiled);
     static readonly Regex Heading = new(@"^ {0,3}(#{2,3})(?:[ \t]+(.*?)[ \t]+#+|[ \t]+#+|[ \t]+(.*))?$", RegexOptions.Compiled);
 
     readonly string _path;
     readonly string[] _lines;
+    readonly int _bodyEnd;
 
     public string? Title { get; }
     public string? Expense { get; }
+    public string? Purpose { get; }
+    public bool Truncated { get; }
     public List<SummaryLine> Lines { get; } = [];
 
     SummaryDoc(string path)
     {
         _path = path;
         _lines = File.ReadAllLines(path);
-        int footer = Array.LastIndexOf(_lines, "---");
-        if (footer >= 0 && footer + 2 < _lines.Length && _lines[footer + 1].StartsWith("*Саммари: ") &&
-            _lines[footer + 2].StartsWith("*" + ApiExpenses.SummaryPrefix))
-            Expense = _lines[footer + 2].Trim('*');
-        for (int i = 0; i < _lines.Length; i++)
+        // Горизонтальные линии встречаются и в самом ответе. Отделяем только подпись в конце файла.
+        int footer = Array.FindLastIndex(_lines, line => line.Trim() == "---");
+        if (footer >= 0 && footer + 1 < _lines.Length && _lines[footer + 1].StartsWith("*Саммари: ") &&
+            _lines.Skip(footer + 2).All(IsFooterLine))
+        {
+            _bodyEnd = footer;
+            foreach (var line in _lines.Skip(footer + 2))
+            {
+                if (line.StartsWith("*" + ApiExpenses.SummaryPrefix)) Expense = line.Trim('*');
+                if (line.StartsWith("*" + PurposePrefix)) Purpose = line.Trim('*');
+                if (line == $"*{TruncatedNotice}*") Truncated = true;
+            }
+        }
+        else _bodyEnd = _lines.Length;
+
+        for (int i = 0; i < _bodyEnd; i++)
         {
             var line = _lines[i].TrimEnd();
-            if (line == "---") break;   // дальше — подпись "Саммари: модель"
             if (line.Length == 0) continue;
-            if (line.StartsWith("# ")) { Title ??= line[2..].Trim(); continue; }
+            if (line.TrimStart() == "---") { Lines.Add(new SummaryRule(i)); continue; }
+            if (line.StartsWith("# "))
+            {
+                if (Title == null) Title = line[2..].Trim();
+                else Lines.Add(new SummaryHeading(i, line[2..].Trim()));
+                continue;
+            }
+            if (line.Contains('|') && ReadTable(i) is { } table)
+            {
+                Lines.Add(table);
+                i += 1 + table.Rows.Count;   // пропускаем разметку столбцов и прочитанные строки
+                continue;
+            }
             var heading = Heading.Match(line);
             if (heading.Success)
             {
@@ -58,6 +87,34 @@ public sealed class SummaryDoc
             }
             var b = Bullet.Match(line);
             Lines.Add(b.Success ? new SummaryBullet(i, b.Groups[1].Value) : new SummaryText(i, line.Trim()));
+        }
+    }
+
+    static bool IsFooterLine(string line) => string.IsNullOrWhiteSpace(line) ||
+        line.StartsWith("*" + ApiExpenses.SummaryPrefix) || line.StartsWith("*" + PurposePrefix) || line == $"*{TruncatedNotice}*";
+
+    SummaryTable? ReadTable(int start)
+    {
+        if (start + 1 >= _bodyEnd || !_lines[start + 1].Contains('|')) return null;
+        var columns = Cells(_lines[start + 1]);
+        if (!columns.All(c => Regex.IsMatch(c, @"^:?-+:?$"))) return null;
+        var headers = Cells(_lines[start]);
+        if (headers.Length != columns.Length) return null;
+        var rows = new List<string[]>();
+        for (int i = start + 2; i < _bodyEnd && _lines[i].Contains('|'); i++)
+        {
+            var cells = Cells(_lines[i]);
+            if (cells.Length != headers.Length) break;   // неполная строка останется видна как текст
+            rows.Add(cells);
+        }
+        return new SummaryTable(start, headers, rows);
+
+        static string[] Cells(string line)
+        {
+            var text = line.Trim();
+            if (text.StartsWith('|')) text = text[1..];
+            if (text.EndsWith('|') && !text.EndsWith(@"\|")) text = text[..^1];
+            return Regex.Split(text, @"(?<!\\)\|").Select(c => c.Trim().Replace(@"\|", "|")).ToArray();
         }
     }
 
@@ -98,11 +155,7 @@ public sealed class SummaryDoc
     }
 
     /// <summary>Текст для буфера обмена: Markdown без подписи модели.</summary>
-    public string ToClipboard()
-    {
-        int end = Array.IndexOf(_lines, "---");
-        return string.Join(Environment.NewLine, end < 0 ? _lines : _lines[..end]).Trim();
-    }
+    public string ToClipboard() => string.Join(Environment.NewLine, _lines, 0, _bodyEnd).Trim();
 }
 
 public enum CallState { Recording, Processing, Done, NotProcessed, Failed }

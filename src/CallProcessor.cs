@@ -15,10 +15,12 @@ public static class CallProcessor
 
     /// <summary>Путь к summary.md, или к transcript.md, если саммари выключено или не получилось.</summary>
     /// <param name="summaryOnly">Транскрипт устраивает — только заново сделать саммари по нему (например, после смены промта или модели).</param>
-    public static Task<string> ProcessAsync(string folder, Config cfg, IProgress<string> status, bool summaryOnly = false, CancellationToken ct = default) =>
-        ProcessAsync(folder, () => cfg, status, summaryOnly, ct);
+    public static Task<string> ProcessAsync(string folder, Config cfg, IProgress<string> status, bool summaryOnly = false,
+        CancellationToken ct = default, PromptChoice? choice = null) =>
+        ProcessAsync(folder, () => cfg, status, summaryOnly, ct, choice);
 
-    internal static async Task<string> ProcessAsync(string folder, Func<Config> currentConfig, IProgress<string> status, bool summaryOnly = false, CancellationToken ct = default)
+    internal static async Task<string> ProcessAsync(string folder, Func<Config> currentConfig, IProgress<string> status, bool summaryOnly = false,
+        CancellationToken ct = default, PromptChoice? choice = null)
     {
         await Queue.WaitAsync(ct);
         var errorPath = Path.Combine(folder, ErrorFile);
@@ -26,7 +28,7 @@ public static class CallProcessor
         {
             File.Delete(errorPath);
             return summaryOnly
-                ? await ResummarizeAsync(folder, currentConfig(), status, ct)
+                ? await ResummarizeAsync(folder, currentConfig(), status, ct, choice)
                 : await RunAsync(folder, currentConfig, status, ct);
         }
         catch (Exception e)
@@ -68,31 +70,35 @@ public static class CallProcessor
         return await SummarizeAsync(folder, title, dialog, currentConfig(), status, ct) ?? transcriptPath;
     }
 
-    static async Task<string> ResummarizeAsync(string folder, Config cfg, IProgress<string> status, CancellationToken ct)
+    static async Task<string> ResummarizeAsync(string folder, Config cfg, IProgress<string> status, CancellationToken ct, PromptChoice? choice)
     {
         var dialog = Transcript.Load(folder);
         if (dialog.Count == 0) throw new InvalidOperationException("Транскрипта нет или он пустой — звонок нужно распознать заново");
         var title = Path.GetFileName(folder.TrimEnd('\\', '/'));
-        return await SummarizeAsync(folder, title, dialog, cfg, status, ct)
+        return await SummarizeAsync(folder, title, dialog, cfg, status, ct, choice)
             ?? throw new InvalidOperationException("Саммари выключено в настройках");
     }
 
     /// <summary>Путь к summary.md; null — саммари выключено.</summary>
-    static async Task<string?> SummarizeAsync(string folder, string title, List<Utterance> dialog, Config cfg, IProgress<string> status, CancellationToken ct)
+    static async Task<string?> SummarizeAsync(string folder, string title, List<Utterance> dialog, Config cfg,
+        IProgress<string> status, CancellationToken ct, PromptChoice? choice = null)
     {
         using var llm = await Summarizer.CreateAsync(cfg, status);
         if (llm == null) return null;
 
         var sw = Stopwatch.StartNew();
-        var summary = await Summarizer.SummarizeAsync(llm, Transcript.Format(dialog), cfg.SummaryPrompt, status, ct);
+        choice ??= cfg.Prompts.Default();
+        var summary = await Summarizer.SummarizeAsync(llm, Transcript.Format(dialog), choice.Text, status, ct);
         // Тему модель пишет первой строкой "# …"; если забыла — заголовок по папке.
         if (!summary.StartsWith("# ")) summary = $"# {title}\n\n{summary}";
         var summaryPath = Path.Combine(folder, "summary.md");
         var expense = llm is ApiLlm api && api.Expenses.Count > 0
             ? $"*{ApiExpenses.SummaryPrefix}{ApiExpenses.Describe(api.Expenses)}*\n"
             : "";
+        var purpose = $"*{SummaryDoc.PurposePrefix}{choice.Purpose} · {choice.Name}*\n";
+        var notice = llm is ApiLlm { LastResponseTruncated: true } ? $"*{SummaryDoc.TruncatedNotice}*\n" : "";
         await File.WriteAllTextAsync(summaryPath,
-            $"{summary}\n\n---\n*Саммари: {llm.Name}. Полный текст — [transcript.md](transcript.md).*\n{expense}", ct);
+            $"{summary}\n\n---\n*Саммари: {llm.Name}. Полный текст — [transcript.md](transcript.md).*\n{purpose}{expense}{notice}", ct);
         Log.Write($"Саммари готово за {sw.Elapsed.TotalSeconds:F0} с ({llm.Name})");
         return summaryPath;
     }

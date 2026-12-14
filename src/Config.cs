@@ -114,8 +114,11 @@ public sealed class Config
     /// <summary>"local" — gguf-модель внутри приложения, "api" — OpenAI-совместимый API, "off" — только транскрипт.</summary>
     public string SummaryProvider { get; set; } = "local";
 
-    /// <summary>Инструкция модели для итогового саммари; пусто — встроенная (Summarizer.DefaultPrompt).</summary>
-    public string SummaryPrompt { get; set; } = "";
+    public PromptLibrary Prompts { get; set; } = new();
+
+    // Единственный промт из старого config.json переносим в библиотеку при первом запуске.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? SummaryPrompt { get; set; }
 
     public string LocalModel { get; set; } = "models/Qwen2.5-7B-Instruct-Q4_K_M.gguf";
 
@@ -139,6 +142,9 @@ public sealed class Config
     /// <summary>Сколько символов транскрипта отправлять в API за раз; длиннее — режется на куски.</summary>
     public int ApiMaxInputChars { get; set; } = 400_000;
 
+    /// <summary>Лимит токенов для итогового саммари через API. Заметки по фрагментам запрашиваются отдельно.</summary>
+    public int ApiMaxOutputTokens { get; set; } = 16_384;
+
     public string OutputPath => string.IsNullOrWhiteSpace(OutputDir)
         ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "RecordSummary")
         : OutputDir;
@@ -156,14 +162,28 @@ public sealed class Config
             return new();
         }
         cfg.AddNewCallApps();
+        cfg.Prompts ??= new();
+        cfg.Prompts.ImportLegacy(cfg.SummaryPrompt);
+        cfg.SummaryPrompt = null;
         cfg.Save();   // чтобы в файле появились новые настройки
         return cfg;
     }
 
     public void Save()
     {
-        try { File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json)); }
+        // Записываем новый файл целиком до замены, чтобы при сбое не потерять старые настройки и промт.
+        var temp = FilePath + "." + Guid.NewGuid().ToString("N") + ".part";
+        try
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(this, Json));
+            File.Move(temp, FilePath, overwrite: true);
+        }
         catch (Exception e) { Log.Write($"config.json не сохранён: {e.Message}"); }
+        finally
+        {
+            try { File.Delete(temp); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     /// <summary>Находит файл модели: абсолютный путь, рядом с exe, или в родительских папках (удобно при запуске из bin/).</summary>

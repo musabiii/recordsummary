@@ -23,6 +23,7 @@ public sealed class LocalLlm : ILlm
     readonly int _contextSize;
 
     public string Name { get; }
+    public int MaxSummaryTokens => 2200;
     public int MaxInputChars => (int)((_contextSize - PromptReserve - 2000) * CharsPerToken);
 
     LocalLlm(string path, Config cfg)

@@ -186,11 +186,11 @@ public sealed class TrayApp : ApplicationContext, ISettingsHost, ICallsHost
         _ = ProcessAsync(folder, app);
     }
 
-    public void Resummarize(string folder)
+    public void Resummarize(string folder, PromptChoice? choice = null)
     {
         if (_processing.ContainsKey(folder)) return;
         var app = System.Text.RegularExpressions.Regex.Replace(Path.GetFileName(folder), @"^\S+ \S+ ", "");
-        _ = ProcessAsync(folder, app, summaryOnly: true);
+        _ = ProcessAsync(folder, app, summaryOnly: true, choice: choice);
     }
 
     // ---------- ICallsHost ----------
@@ -565,7 +565,7 @@ public sealed class TrayApp : ApplicationContext, ISettingsHost, ICallsHost
         _ = ProcessAsync(rec.Folder, _recordingApp);
     }
 
-    async Task ProcessAsync(string folder, string app, bool summaryOnly = false)
+    async Task ProcessAsync(string folder, string app, bool summaryOnly = false, PromptChoice? choice = null)
     {
         _processing[folder] = summaryOnly ? "В очереди на саммари" : "В очереди на обработку";
         CallsChanged?.Invoke();
@@ -578,7 +578,7 @@ public sealed class TrayApp : ApplicationContext, ISettingsHost, ICallsHost
         });
         try
         {
-            var result = await Task.Run(() => CallProcessor.ProcessAsync(folder, () => _cfg, status, summaryOnly));
+            var result = await Task.Run(() => CallProcessor.ProcessAsync(folder, () => _cfg, status, summaryOnly, choice: choice));
             var isSummary = Path.GetFileName(result) == "summary.md";
             Balloon(isSummary ? "Саммари готово" : "Транскрипт готов", $"Звонок в {app}. Нажмите, чтобы открыть.", () => OpenCalls(folder));
         }
